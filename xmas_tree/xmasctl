@@ -1,0 +1,30 @@
+#!/bin/bash
+# Έλεγχος του xmas service (xmas_tree.py --listen) από το τερματικό.
+#   xmasctl                          κατάσταση
+#   xmasctl MODE [ΕΝΤΑΣΗ] [ΔΕΥΤ]     π.χ. xmasctl aurora 0.2   ή   xmasctl classic,candle - 60
+#   xmasctl off                      σβήσιμο
+#   xmasctl auto                     πίσω σε ό,τι ορίζει το ωράριο
+# Για δέντρο σε άλλο Pi: XMAS_URL=http://pizero.local:8765 xmasctl ...
+url="${XMAS_URL:-http://127.0.0.1:8765}"
+curl=(curl -sS --fail-with-body --max-time 5)
+
+case "${1:-status}" in
+    -h|--help) sed -n '2,7p' "$0" | cut -c3-; exit 0 ;;
+    status)    cmd=("${curl[@]}" "$url/status") ;;
+    off|auto)  cmd=("${curl[@]}" -X POST "$url/$1") ;;
+    *)
+        cmd=("${curl[@]}" "$url/set" --data-urlencode "mode=$1")
+        if [ -n "${2:-}" ] && [ "$2" != "-" ]; then cmd+=(--data-urlencode "brightness=$2"); fi
+        if [ -n "${3:-}" ]; then cmd+=(--data-urlencode "interval=$3"); fi
+        ;;
+esac
+
+out=$("${cmd[@]}")
+rc=$?
+if [ -n "$out" ]; then
+    printf '%s\n' "$out" | python3 -m json.tool --no-ensure-ascii 2>/dev/null || printf '%s\n' "$out"
+fi
+if [ "$rc" -eq 7 ] || [ "$rc" -eq 28 ]; then
+    echo "Το xmas service δεν απαντά στο $url (τρέχει; sudo systemctl status xmas)" >&2
+fi
+exit "$rc"

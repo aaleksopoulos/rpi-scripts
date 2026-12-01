@@ -1,0 +1,2 @@
+# Shell scripts must keep LF line endings to run on the Pi, even when checked out on Windows
+xmas_tree/xmasctl text eol=lf
