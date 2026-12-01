@@ -22,3 +22,6 @@ __pycache__/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# The Pi Hut's tree.py has no license, so it's downloaded on the Pi instead (see xmas_tree/README.md)
+xmas_tree/tree.py

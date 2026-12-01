@@ -6,8 +6,9 @@ Small Python scripts I run on a Raspberry Pi at home.
 | --- | --- |
 | [`telegram_bot/`](telegram_bot/) | Telegram bot that wakes a PC on the local network (Wake-on-LAN) |
 | [`temp_humid/`](temp_humid/) | Reads a DHT22 temperature/humidity sensor, logs to CSV and sends readings to a web server |
+| [`xmas_tree/`](xmas_tree/) | Light effects, advent calendar and on/off schedule for The Pi Hut's 3D RGB Xmas Tree, controllable from Telegram (README in Greek) |
 
-Each folder is self-contained, with its own README, `requirements.txt` and `.env.example`.
+Each folder is self-contained, with its own README. `telegram_bot/` and `temp_humid/` also have a `requirements.txt` and `.env.example` and use the setup below; `xmas_tree/` uses the system Python and apt packages instead, see its README.
 
 ## General setup
 
