@@ -50,19 +50,25 @@ Controller σε Python (`xmas_tree.py`) για το **3D RGB Xmas Tree** της 
 
 1. Πακέτα (το `gpiozero` από το apt, χωρίς venv):
    ```bash
-   sudo apt update && sudo apt install -y python3-gpiozero curl
+   sudo apt update && sudo apt install -y python3-gpiozero curl git
    ```
 
-2. Αντίγραψε τον φάκελο `xmas_tree` στο Pi, π.χ. στο `~/xmas_tree` (ή `git clone https://github.com/aaleksopoulos/rpi-scripts.git`), και κατέβασε μέσα του το `tree.py` της The Pi Hut. Δεν περιλαμβάνεται στο repo γιατί δεν έχει άδεια χρήσης:
+2. Κατέβασε το repo στο Pi, και μέσα στον φάκελο `xmas_tree` το `tree.py` της The Pi Hut. Το `tree.py` δεν περιλαμβάνεται στο repo γιατί δεν έχει άδεια χρήσης:
    ```bash
-   cd ~/xmas_tree
+   cd ~
+   git clone https://github.com/aaleksopoulos/rpi-scripts.git
+   cd ~/rpi-scripts/xmas_tree
    wget https://raw.githubusercontent.com/ThePiHut/rgbxmastree/master/tree.py -O tree.py
    ```
+   > Όσο ο φάκελος `xmas_tree` δεν έχει μπει ακόμα στο `main`, κλωνοποίησε το branch του: `git clone -b xmas-tree https://github.com/aaleksopoulos/rpi-scripts.git`
+
+   Οι οδηγίες παρακάτω υποθέτουν τη διαδρομή `~/rpi-scripts/xmas_tree`. Για ενημέρωση αργότερα: `cd ~/rpi-scripts && git pull` και μετά `sudo systemctl restart xmas`. Το `git pull` δεν πειράζει το `tree.py`.
 
 3. Δοκιμή (`Ctrl + C` για τερματισμό, τα LEDs σβήνουν):
    ```bash
    python3 xmas_tree.py --mode classic
    ```
+   Αν βγάλει σφάλμα πρόσβασης στα GPIO (`No access to /dev/mem. Try running as root!`, `Permission denied`, `can not open gpiochip`), τρέξ' το με `sudo`, ή βάλε τον χρήστη σου στην ομάδα `gpio` (`sudo usermod -aG gpio $USER`) και ξανασυνδέσου.
 
 ---
 
@@ -144,19 +150,17 @@ python3 xmas_tree.py --mode advent --date 2026-12-24
 
 ### 1. Δημιουργία του service
 
-Τρέξε τα παρακάτω **μέσα από τον φάκελο `xmas_tree`**: το `$USER` και το `$PWD` συμπληρώνονται αυτόματα με τον χρήστη και τη διαδρομή σου. Άλλαξε τη γραμμή `ExecStart` ανάλογα με το τι θέλεις (εφέ, ωράριο κ.λπ.):
+Αντίγραψε ολόκληρο το μπλοκ στο τερματικό, από τον κανονικό σου χρήστη και όχι από `sudo -i`. Το `cd` πηγαίνει στον φάκελο του script, και το `$PWD` συμπληρώνεται αυτόματα με τη διαδρομή του. Άλλαξε τη γραμμή `ExecStart` ανάλογα με το τι θέλεις (εφέ, ωράριο κ.λπ.). Το ίδιο μπλοκ διορθώνει και ένα service που υπάρχει ήδη.
 
 ```bash
-cd ~/xmas_tree
-sudo tee /etc/systemd/system/xmas.service > /dev/null << EOF
+cd ~/rpi-scripts/xmas_tree && sudo tee /etc/systemd/system/xmas.service > /dev/null << EOF
 [Unit]
 Description=RGB Xmas Tree
 
 [Service]
-User=$USER
 WorkingDirectory=$PWD
 ExecStart=/usr/bin/python3 $PWD/xmas_tree.py --listen 8765 --mode cycle --on 17:00 --off 23:30
-Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 Restart=on-failure
 RestartSec=5
 RestartPreventExitStatus=2
@@ -166,8 +170,14 @@ WantedBy=multi-user.target
 EOF
 
 sudo systemctl daemon-reload
-sudo systemctl enable --now xmas
+sudo systemctl enable xmas
+sudo systemctl restart xmas
+systemctl status xmas --no-pager
 ```
+
+* Το service τρέχει ως **`root`** (δεν έχει γραμμή `User=`), ώστε να έχει πάντα πρόσβαση στα GPIO. Το `PYTHONDONTWRITEBYTECODE=1` εμποδίζει τον `root` να αφήνει δικά του αρχεία `__pycache__` στον φάκελό σου.
+* Το `status` πρέπει να γράφει `active (running)`. Αν γράφει `failed`, το σφάλμα φαίνεται με `journalctl -u xmas -n 30 --no-pager`.
+* Με το ωράριο του παραδείγματος, **εκτός 17:00–23:30 το δέντρο μένει σβηστό**, ακόμα κι όταν το service τρέχει σωστά. Για να το δοκιμάσεις μέρα, άναψέ το με `xmasctl aurora` (δες την ενότητα «Έλεγχος ενώ τρέχει») ή βγάλε τα `--on`/`--off` από το `ExecStart`.
 
 ### 2. Εντολές διαχείρισης
 
@@ -196,7 +206,7 @@ journalctl -u xmas -f             # τι παίζει, αλλαγές, σφάλ�
 Με `--listen` το script δέχεται εντολές μέσω HTTP. Το `xmasctl` είναι μια μικρή εντολή που τις στέλνει. Εγκατάσταση μία φορά:
 
 ```bash
-sudo install -m 755 ~/xmas_tree/xmasctl /usr/local/bin/xmasctl
+sudo install -m 755 ~/rpi-scripts/xmas_tree/xmasctl /usr/local/bin/xmasctl
 ```
 
 ```bash
@@ -224,7 +234,7 @@ xmasctl auto                     # πίσω σε ό,τι ορίζει το ωρ�
 
 ### Έλεγχος από άλλη συσκευή
 
-Το `--listen 8765` δέχεται εντολές **μόνο από το ίδιο Pi**. Αν το Telegram bot ή εσύ θέλετε να ελέγχετε το δέντρο από άλλο υπολογιστή, βάλε `--listen 0.0.0.0:8765` στο `ExecStart`. Τότε όμως **οποιαδήποτε συσκευή στο τοπικό δίκτυο** μπορεί να αλλάξει τα φώτα: δεν υπάρχει κωδικός, και δεν πρέπει να ανοίξεις τη θύρα στο router. Από άλλο μηχάνημα:
+Το `--listen 8765` δέχεται εντολές **μόνο από το ίδιο Pi**. Αν το Telegram bot ή εσύ θέλετε να ελέγχετε το δέντρο από άλλο υπολογιστή, βάλε `--listen 0.0.0.0:8765` στο `ExecStart`. Τότε όμως **οποιαδήποτε συσκευή στο τοπικό δίκτυο** μπορεί να αλλάξει τα φώτα: δεν υπάρχει κωδικός, το service τρέχει ως `root`, και δεν πρέπει να ανοίξεις τη θύρα στο router. Από άλλο μηχάνημα:
 
 ```bash
 XMAS_URL=http://<όνομα-ή-IP-του-pi>:8765 xmasctl aurora
